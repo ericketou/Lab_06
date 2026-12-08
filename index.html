@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Audiobook Timeline</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho fixo -->
+    <header class="top-header" id="topHeader">
+      <div class="header-top-row">
+        <div class="header-title-group">
+          <h1 class="book-title" id="headerTitle">Biblioteca</h1>
+          <p class="book-meta" id="headerMeta">Escolha um livro para começar</p>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            id="cloudAuthBtn"
+            aria-label="Conectar à nuvem"
+            title="Conectar à nuvem para sincronizar seu progresso"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.35 10.04A7.49 7.49 0 0 0 5 8a5.5 5.5 0 0 0 .5 11H19a4.5 4.5 0 0 0 .35-8.96zM19 17H5.5a3.5 3.5 0 1 1 .38-6.98l1.19.13.2-1.18a5.49 5.49 0 0 1 10.78.54l.13.95.94.16A2.5 2.5 0 0 1 19 17z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="icon-btn hidden"
+            id="headerSearchBtn"
+            aria-label="Buscar termo falado"
+            title="Buscar termo falado (Lupa)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-8.5 6.5a8.5 8.5 0 1 1 15.176 5.262l4.781 4.781-1.414 1.414-4.781-4.781A8.5 8.5 0 0 1 1.75 10.25z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="icon-btn"
+            id="exportBtn"
+            aria-label="Exportar backup"
+            title="Exportar backup (.json)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3a1 1 0 0 1 1 1v9.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42L11 13.59V4a1 1 0 0 1 1-1zM4 17a1 1 0 0 1 1 1v1h14v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z" />
+            </svg>
+          </button>
+
+          <label
+            for="importFileInput"
+            class="icon-btn"
+            id="importBtn"
+            role="button"
+            tabindex="0"
+            aria-label="Importar backup"
+            title="Importar backup (.json)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 17a1 1 0 0 1-1-1V6.41l-2.3 2.3a1 1 0 1 1-1.4-1.42l4-4a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1-1.4 1.42L13 6.41V16a1 1 0 0 1-1 1zM4 17a1 1 0 0 1 1 1v1h14v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z" />
+            </svg>
+          </label>
+
+          <button
+            type="button"
+            class="icon-btn"
+            id="themeToggleBtn"
+            aria-label="Alternar tema claro/escuro"
+            title="Alternar tema"
+          >
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 18a6 6 0 1 1 0-12 6 6 0 0 1 0 12zm0-2a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 1h2v3h-2V1zm0 19h2v3h-2v-3zM3.515 4.929l1.414-1.414L7.05 5.636 5.636 7.05 3.515 4.93zM16.95 18.364l1.414-1.414 2.121 2.121-1.414 1.414-2.121-2.121zm2.121-14.85 1.414 1.415-2.121 2.121-1.414-1.414 2.121-2.121zM5.636 16.95l1.414 1.414-2.121 2.121-1.414-1.414 2.121-2.121zM23 11v2h-3v-2h3zM4 11v2H1v-2h3z" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12.1 22c-5.5 0-10-4.5-10-10 0-4.7 3.3-8.8 7.9-9.8.5-.1 1 .2 1.1.7.1.3 0 .6-.2.9-1.1 1.4-1.7 3.1-1.7 4.9 0 4.4 3.6 8 8 8 1.2 0 2.4-.3 3.5-.8.5-.2 1.1 0 1.3.5.1.3.1.6 0 .9-1.7 3-4.9 4.9-8.5 4.9-.5 0-.9 0-1.4-.1z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegação em 3 abas: Livros -> Capítulos -> Capítulo (Áudio + Escrito) -->
+      <nav class="nav-tabs" aria-label="Navegação principal">
+        <button type="button" class="nav-tab active" data-tab="books" id="navTabBooks">
+          <span>Livros</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="chapters" id="navTabChapters" disabled>
+          <span>Capítulos</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="reader" id="navTabReader" disabled>
+          <span>Capítulo</span>
+        </button>
+      </nav>
+
+      <!-- Barra de busca (Lupa para buscar termos falados no audiobook) -->
+      <div class="search-section hidden" id="searchSection">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-8.5 6.5a8.5 8.5 0 1 1 15.176 5.262l4.781 4.781-1.414 1.414-4.781-4.781A8.5 8.5 0 0 1 1.75 10.25z" />
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="Buscar termo falado no audiobook..."
+              autocomplete="off"
+              aria-label="Buscar termo falado no audiobook"
+            />
+            <button
+              type="button"
+              id="clearSearchBtn"
+              class="search-clear-btn hidden"
+              aria-label="Limpar busca"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div class="search-scope-row hidden" id="searchScopeRow">
+          <div class="search-scope-pills">
+            <span class="scope-label">Em:</span>
+            <button type="button" class="scope-pill active" data-scope="chapter" id="scopeChapterBtn">
+              Neste capítulo
+            </button>
+            <button type="button" class="scope-pill" data-scope="book" id="scopeBookBtn">
+              Livro todo
+            </button>
+          </div>
+
+          <div class="search-match-nav hidden" id="searchMatchNav">
+            <span class="search-match-count" id="searchMatchCount">0/0</span>
+            <button type="button" class="match-nav-btn" id="prevMatchBtn" title="Ocorrência anterior (Shift+Enter)" aria-label="Ocorrência anterior">↑</button>
+            <button type="button" class="match-nav-btn" id="nextMatchBtn" title="Próxima ocorrência (Enter)" aria-label="Próxima ocorrência">↓</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtros da timeline (dentro do capítulo) -->
+      <nav class="filter-tabs hidden" id="filterTabs" aria-label="Filtros do capítulo">
+        <button type="button" class="filter-tab active" data-filter="all">
+          <span>Todos</span>
+        </button>
+        <button type="button" class="filter-tab" data-filter="liked">
+          <span>Só curtidos</span>
+          <span class="tab-count" id="likedCountBadge">0</span>
+        </button>
+        <button type="button" class="filter-tab" data-filter="commented">
+          <span>Só com comentários</span>
+          <span class="tab-count" id="commentedCountBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- Barra de progresso de leitura -->
+      <div
+        class="reading-progress-track hidden"
+        role="progressbar"
+        aria-label="Progresso de leitura do capítulo"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        id="readingProgressTrack"
+      >
+        <div class="reading-progress-fill" id="readingProgressFill"></div>
+      </div>
+    </header>
+
+    <!-- ABA 1: Escolha do Livro -->
+    <main class="view-pane" id="booksView">
+      <div class="view-intro">
+        <h2 class="section-heading">Seus Livros</h2>
+        <p class="section-sub">Selecione um livro para abrir os capítulos e ouvir o audiobook acompanhando o texto.</p>
+      </div>
+      <div id="booksGrid" class="books-grid"></div>
+    </main>
+
+    <!-- ABA 2: Escolha do Capítulo -->
+    <main class="view-pane hidden" id="chaptersView">
+      <div id="selectedBookHero" class="selected-book-hero"></div>
+      <div id="bookSearchResults" class="timeline-feed hidden"></div>
+      <div id="chaptersListContainer" class="chapters-list-container"></div>
+    </main>
+
+    <!-- ABA 3: Dentro do Capítulo (Audiobook + Escrito em Timeline) -->
+    <main class="view-pane reader-pane hidden" id="readerView">
+      <div id="chapterInfoBanner" class="chapter-info-banner"></div>
+
+      <div id="topSentinel" class="sentinel top-sentinel hidden">
+        <button type="button" id="loadPrevBtn" class="load-prev-btn">
+          Carregar trechos anteriores
+        </button>
+      </div>
+
+      <div id="filterStatusBanner" class="filter-status-banner hidden"></div>
+
+      <div id="chapterLoadError" class="load-error-box hidden"></div>
+
+      <section id="timelineFeed" class="timeline-feed" aria-label="Timeline do capítulo"></section>
+
+      <div id="emptyState" class="empty-state hidden">
+        <p class="empty-title" id="emptyTitle">Nenhum parágrafo encontrado</p>
+        <p class="empty-subtitle" id="emptySubtitle">Tente limpar os filtros ou buscar outro termo.</p>
+        <button type="button" id="resetFiltersBtn" class="pill-btn">Mostrar tudo</button>
+      </div>
+
+      <div id="bottomSentinel" class="sentinel bottom-sentinel"></div>
+
+      <footer id="endOfChapterFooter" class="end-footer hidden">
+        <span class="end-dot"></span>
+        <p id="endFooterText">Fim do capítulo</p>
+        <button type="button" id="nextChapterBtn" class="pill-btn hidden">Próximo capítulo →</button>
+      </footer>
+    </main>
+  </div>
+
+  <dialog class="cloud-auth-dialog" id="cloudAuthDialog">
+    <form id="cloudAuthForm">
+      <h2 id="cloudAuthTitle">Sincronizar progresso</h2>
+      <p id="cloudAuthMessage">Informe seu e-mail. Enviaremos um link seguro para entrar.</p>
+      <label class="cloud-auth-label" for="cloudAuthEmail">E-mail</label>
+      <input
+        type="email"
+        id="cloudAuthEmail"
+        class="cloud-auth-input"
+        autocomplete="email"
+        required
+      />
+      <div class="cloud-auth-actions">
+        <button type="button" class="ghost-pill-btn" id="cloudAuthCancelBtn">Cancelar</button>
+        <button type="submit" class="pill-btn" id="cloudAuthSubmitBtn">Enviar link</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Player fixo de Audiobook (visível quando há um capítulo aberto) -->
+  <aside class="audio-player-bar hidden" id="audioPlayerBar" aria-label="Player do audiobook">
+    <audio id="audioElement" preload="metadata"></audio>
+
+    <div class="player-scrubber-row">
+      <span class="player-time" id="audioCurrentTime">00:00</span>
+      <input
+        type="range"
+        id="audioSeekSlider"
+        class="player-slider"
+        min="0"
+        max="100"
+        value="0"
+        step="0.1"
+        aria-label="Posição do áudio"
+      />
+      <span class="player-time" id="audioDuration">00:00</span>
+    </div>
+
+    <div class="player-controls-row">
+      <div class="player-track-info">
+        <span class="player-track-title" id="audioTrackTitle">Sem áudio</span>
+        <span class="player-track-sub" id="audioTrackStatus"></span>
+      </div>
+
+      <div class="player-buttons">
+        <button type="button" class="player-btn" id="audioBackBtn" title="Voltar 15 segundos" aria-label="Voltar 15 segundos">
+          -15s
+        </button>
+
+        <button type="button" class="player-play-btn" id="audioPlayBtn" title="Reproduzir / Pausar" aria-label="Reproduzir ou pausar">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+          <svg class="icon-pause hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z" />
+          </svg>
+        </button>
+
+        <button type="button" class="player-btn" id="audioFwdBtn" title="Avançar 15 segundos" aria-label="Avançar 15 segundos">
+          +15s
+        </button>
+
+        <button type="button" class="player-btn player-speed-btn" id="audioSpeedBtn" title="Velocidade de reprodução" aria-label="Alterar velocidade">
+          1x
+        </button>
+
+        <button type="button" class="player-btn player-lupa-btn" id="playerSearchBtn" title="Buscar termo falado (Lupa)" aria-label="Buscar termo falado">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-8.5 6.5a8.5 8.5 0 1 1 15.176 5.262l4.781 4.781-1.414 1.414-4.781-4.781A8.5 8.5 0 0 1 1.75 10.25z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Input oculto para importar backup -->
+  <input type="file" id="importFileInput" class="sr-only-file" />
+
+  <!-- Toast de feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="books.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="firebase-cloud.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
