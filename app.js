@@ -317,8 +317,23 @@
   function defaultChapterState() {
     return {
       audioTime: 0,
+      updatedAt: 0,
       readingPosition: { postId: null, index: 0, offset: 0 },
       interactions: {},
+    };
+  }
+
+  function normalizeChapterState(chEntry) {
+    const pos = chEntry.readingPosition || {};
+    return {
+      audioTime: Number.isFinite(chEntry.audioTime) && chEntry.audioTime >= 0 ? chEntry.audioTime : 0,
+      updatedAt: Number.isFinite(chEntry.updatedAt) ? Math.max(0, chEntry.updatedAt) : 0,
+      readingPosition: {
+        postId: typeof pos.postId === "string" ? pos.postId : null,
+        index: Number.isFinite(pos.index) ? Math.max(0, pos.index) : 0,
+        offset: Number.isFinite(pos.offset) ? pos.offset : 0,
+      },
+      interactions: normalizeInteractionsMap(chEntry.interactions),
     };
   }
 
@@ -388,6 +403,7 @@
           chapters: {
             [firstChapter.id]: {
               audioTime: 0,
+              updatedAt: base.updatedAt,
               readingPosition: {
                 postId: raw.readingPosition && typeof raw.readingPosition.postId === "string" ? raw.readingPosition.postId : null,
                 index: raw.readingPosition && Number.isFinite(raw.readingPosition.index) ? Math.max(0, raw.readingPosition.index) : 0,
@@ -416,16 +432,7 @@
         const chaptersOut = {};
         for (const [chId, chEntry] of Object.entries(bookEntry.chapters)) {
           if (!chEntry || typeof chEntry !== "object") continue;
-          const pos = chEntry.readingPosition || {};
-          chaptersOut[chId] = {
-            audioTime: Number.isFinite(chEntry.audioTime) && chEntry.audioTime >= 0 ? chEntry.audioTime : 0,
-            readingPosition: {
-              postId: typeof pos.postId === "string" ? pos.postId : null,
-              index: Number.isFinite(pos.index) ? Math.max(0, pos.index) : 0,
-              offset: Number.isFinite(pos.offset) ? pos.offset : 0,
-            },
-            interactions: normalizeInteractionsMap(chEntry.interactions),
-          };
+          chaptersOut[chId] = normalizeChapterState(chEntry);
         }
         base.books[bookId] = { chapters: chaptersOut };
       }
@@ -454,6 +461,13 @@
 
   function saveState() {
     state.updatedAt = Date.now();
+    const bookId = selectedBook ? selectedBook.id : state.navigation.bookId;
+    const chapterId = selectedChapter ? selectedChapter.id : state.navigation.chapterId;
+    if (bookId && chapterId) {
+      const chapterState = getChapterState(bookId, chapterId);
+      chapterState.updatedAt = state.updatedAt;
+      cloudDirtyChapters.add(`${bookId}::${chapterId}`);
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -562,6 +576,8 @@
   let audioHasError = false;
   let cloudSyncReady = false;
   let cloudSaveTimer = null;
+  let cloudDataUnsubscribe = null;
+  const cloudDirtyChapters = new Set();
   let cloudAuthMode = "email";
 
   const dom = {
@@ -671,8 +687,32 @@
       bookId,
       chapterId,
       audioTime: Math.max(0, Number(chapterState.audioTime) || 0),
-      updatedAt: state.updatedAt || Date.now(),
+      updatedAt: state.updatedAt,
     };
+  }
+
+  function getCloudChapter(bookId, chapterId) {
+    const chapterState = getChapterState(bookId, chapterId);
+    return {
+      bookId,
+      chapterId,
+      ...JSON.parse(JSON.stringify(chapterState)),
+    };
+  }
+
+  function getStoredCloudChapters() {
+    const chapters = [];
+    for (const [bookId, bookState] of Object.entries(state.books)) {
+      for (const [chapterId, chapterState] of Object.entries(bookState.chapters)) {
+        const hasSavedData =
+          chapterState.audioTime > 0 ||
+          chapterState.readingPosition.postId ||
+          chapterState.readingPosition.index > 0 ||
+          Object.keys(chapterState.interactions).length > 0;
+        if (hasSavedData) chapters.push(getCloudChapter(bookId, chapterId));
+      }
+    }
+    return chapters;
   }
 
   function queueCloudProgressSave(force = false) {
@@ -681,24 +721,29 @@
     if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
     cloudSaveTimer = setTimeout(() => {
       cloudSaveTimer = null;
-      saveCloudProgress();
+      saveCloudData();
     }, force ? 0 : 3500);
   }
 
-  async function saveCloudProgress() {
+  async function saveCloudData() {
     if (cloudSaveTimer) {
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = null;
     }
     const progress = getCloudProgress();
-    if (!progress || !FirebaseCloud.currentUser || !cloudSyncReady) return;
+    if (!FirebaseCloud.currentUser || !cloudSyncReady) return;
     try {
-      await FirebaseCloud.saveProgress(progress);
+      if (progress) await FirebaseCloud.saveProgress(progress);
+      for (const key of [...cloudDirtyChapters]) {
+        const [bookId, chapterId] = key.split("::");
+        await FirebaseCloud.saveChapter(getCloudChapter(bookId, chapterId));
+        cloudDirtyChapters.delete(key);
+      }
       setCloudButtonState(FirebaseCloud.currentUser);
     } catch (error) {
-      console.error("Falha ao sincronizar progresso com Firebase.", error);
+      console.error("Falha ao sincronizar dados com Firebase.", error);
       dom.cloudAuthBtn.title = "Falha na sincronização. Clique para tentar novamente.";
-      showToast("Não foi possível sincronizar com a nuvem. O progresso continua salvo neste dispositivo.");
+      showToast("Não foi possível sincronizar com a nuvem. Seus dados continuam salvos neste dispositivo.");
     }
   }
 
@@ -715,11 +760,115 @@
       : "Configure Firebase para ativar a sincronização na nuvem";
   }
 
+  function saveLocalStateWithoutChangingTimestamp() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      console.error("Falha ao salvar os dados sincronizados neste dispositivo.", error);
+    }
+  }
+
+  async function applyCloudData(data, initial = false) {
+    const localProgress = getCloudProgress();
+    const remoteChaptersByKey = new Map();
+    let changed = false;
+    let activeChapterChanged = false;
+
+    for (const remoteChapter of data.chapters || []) {
+      if (
+        !remoteChapter ||
+        typeof remoteChapter.bookId !== "string" ||
+        typeof remoteChapter.chapterId !== "string" ||
+        !Number.isFinite(remoteChapter.updatedAt)
+      ) {
+        continue;
+      }
+      const book = catalog.find((item) => item.id === remoteChapter.bookId);
+      if (!book || !book.chapters.some((item) => item.id === remoteChapter.chapterId)) continue;
+
+      const key = `${remoteChapter.bookId}::${remoteChapter.chapterId}`;
+      remoteChaptersByKey.set(key, remoteChapter);
+      const localChapter = getChapterState(remoteChapter.bookId, remoteChapter.chapterId);
+      if (remoteChapter.updatedAt > localChapter.updatedAt || (initial && remoteChapter.updatedAt >= localChapter.updatedAt)) {
+        state.books[remoteChapter.bookId].chapters[remoteChapter.chapterId] =
+          normalizeChapterState(remoteChapter);
+        changed = true;
+        if (
+          selectedBook &&
+          selectedChapter &&
+          selectedBook.id === remoteChapter.bookId &&
+          selectedChapter.id === remoteChapter.chapterId
+        ) {
+          activeChapterChanged = true;
+        }
+      }
+    }
+
+    const remoteProgress = data.progress;
+    let progressChanged = false;
+    if (
+      remoteProgress &&
+      typeof remoteProgress.bookId === "string" &&
+      typeof remoteProgress.chapterId === "string" &&
+      Number.isFinite(remoteProgress.audioTime) &&
+      Number.isFinite(remoteProgress.updatedAt) &&
+      (remoteProgress.updatedAt > (localProgress ? localProgress.updatedAt : 0) ||
+        (initial && (!localProgress || remoteProgress.updatedAt >= localProgress.updatedAt)))
+    ) {
+      const remoteBook = catalog.find((book) => book.id === remoteProgress.bookId);
+      const remoteChapter = remoteBook && remoteBook.chapters.find((chapter) => chapter.id === remoteProgress.chapterId);
+      if (remoteBook && remoteChapter) {
+        selectedBook = remoteBook;
+        selectedChapter = remoteChapter;
+        state.navigation.bookId = remoteBook.id;
+        state.navigation.chapterId = remoteChapter.id;
+        state.navigation.tab = "reader";
+        getChapterState(remoteBook.id, remoteChapter.id).audioTime = Math.max(0, remoteProgress.audioTime);
+        state.updatedAt = remoteProgress.updatedAt;
+        changed = true;
+        progressChanged = true;
+      }
+    }
+
+    if (changed) saveLocalStateWithoutChangingTimestamp();
+
+    if (initial) {
+      for (const chapter of getStoredCloudChapters()) {
+        const key = `${chapter.bookId}::${chapter.chapterId}`;
+        const remoteChapter = remoteChaptersByKey.get(key);
+        if (!remoteChapter || chapter.updatedAt > remoteChapter.updatedAt) {
+          await FirebaseCloud.saveChapter(chapter);
+        }
+      }
+      const localAfterMerge = getCloudProgress();
+      if (
+        localAfterMerge &&
+        (!remoteProgress || localAfterMerge.updatedAt > remoteProgress.updatedAt)
+      ) {
+        await FirebaseCloud.saveProgress(localAfterMerge);
+      }
+    }
+
+    if (progressChanged) {
+      await switchTab("reader", { skipSave: true, keepScroll: true });
+    } else if (activeChapterChanged && activeTab === "reader") {
+      await renderTimeline();
+    } else if (changed && activeTab === "chapters" && selectedBook) {
+      await renderChaptersView();
+    } else if (changed && activeTab === "books") {
+      renderBooksView();
+    }
+  }
+
   async function synchronizeCloudProgress(user) {
     cloudSyncReady = false;
     if (cloudSaveTimer) {
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = null;
+    }
+    if (cloudDataUnsubscribe) {
+      cloudDataUnsubscribe();
+      cloudDataUnsubscribe = null;
     }
     if (!user) {
       setCloudButtonState(null);
@@ -728,28 +877,21 @@
 
     dom.cloudAuthBtn.title = "Sincronizando progresso...";
     try {
-      const remoteProgress = await FirebaseCloud.loadProgress();
-      const localProgress = getCloudProgress();
-      if (remoteProgress && (!localProgress || remoteProgress.updatedAt >= localProgress.updatedAt)) {
-        const remoteBook = catalog.find((book) => book.id === remoteProgress.bookId);
-        const remoteChapter = remoteBook && remoteBook.chapters.find((chapter) => chapter.id === remoteProgress.chapterId);
-        if (remoteBook && remoteChapter && Number.isFinite(remoteProgress.audioTime)) {
-          selectedBook = remoteBook;
-          selectedChapter = remoteChapter;
-          state.navigation.bookId = remoteBook.id;
-          state.navigation.chapterId = remoteChapter.id;
-          state.navigation.tab = "reader";
-          getChapterState(remoteBook.id, remoteChapter.id).audioTime = Math.max(0, remoteProgress.audioTime);
-          state.updatedAt = remoteProgress.updatedAt;
-          saveState();
-          await switchTab("reader", { skipSave: true, keepScroll: true });
-        }
-      } else if (localProgress) {
-        await FirebaseCloud.saveProgress(localProgress);
-      }
+      const data = await FirebaseCloud.loadData();
+      await applyCloudData(data, true);
       cloudSyncReady = true;
+      cloudDataUnsubscribe = FirebaseCloud.watchData((updatedData) => {
+        applyCloudData(updatedData).catch((error) => {
+          console.error("Falha ao aplicar dados recebidos do Firebase.", error);
+          showToast("Não foi possível atualizar os dados recebidos da nuvem.");
+        });
+      }, (error) => {
+        console.error("Falha ao acompanhar alterações do Firebase.", error);
+        showToast("A sincronização em tempo real foi interrompida.");
+      });
+      queueCloudProgressSave();
       setCloudButtonState(user);
-      showToast("Progresso sincronizado com a nuvem.");
+      showToast("Progresso, curtidas e anotações sincronizados com a nuvem.");
     } catch (error) {
       console.error("Falha ao carregar o progresso do Firebase.", error);
       dom.cloudAuthBtn.title = "Falha ao sincronizar. O progresso local continua disponível.";
@@ -2397,12 +2539,27 @@
 
         state = normalizeState(parsed);
         chapterCache.clear();
-        saveState();
         applyTheme(state.theme);
 
         selectedBook = catalog.find((b) => b.id === state.navigation.bookId) || catalog[0] || null;
         selectedChapter =
           (selectedBook && selectedBook.chapters.find((c) => c.id === state.navigation.chapterId)) || null;
+        const importedAt = Date.now();
+        state.updatedAt = importedAt;
+        for (const [bookId, bookState] of Object.entries(state.books)) {
+          for (const [chapterId, chapterState] of Object.entries(bookState.chapters)) {
+            if (
+              chapterState.audioTime > 0 ||
+              chapterState.readingPosition.postId ||
+              chapterState.readingPosition.index > 0 ||
+              Object.keys(chapterState.interactions).length > 0
+            ) {
+              chapterState.updatedAt = importedAt;
+              cloudDirtyChapters.add(`${bookId}::${chapterId}`);
+            }
+          }
+        }
+        saveState();
 
         let targetTab = state.navigation.tab || "books";
         if (targetTab === "reader" && (!selectedBook || !selectedChapter)) targetTab = "chapters";
